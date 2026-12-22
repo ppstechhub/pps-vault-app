@@ -1,0 +1,995 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0F5C66">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Banking Vault</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* Layout: one phone-width column, passbook-style ruled rows, bottom tab bar. No network resources at all. */
+:root{
+  --bg:#EDF0F2; --surface:#FFFFFF; --ink:#14202B; --muted:#586775; --line:#D3D9DF;
+  --accent:#0F5C66; --accent-ink:#FFFFFF; --mask:#E3E8EC;
+  --warn:#8A5200; --warn-bg:#FFF0D2; --danger:#B3261E; --ok:#1B7442;
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0F161C; --surface:#17212A; --ink:#E6ECF1; --muted:#9AA9B6; --line:#2A3844;
+    --accent:#5CC2CF; --accent-ink:#06262B; --mask:#26333E;
+    --warn:#F2B35B; --warn-bg:#3A2C12; --danger:#FF8A80; --ok:#6FD39A; color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:calc(84px + env(safe-area-inset-bottom,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));}
+.app{max-width:560px;margin:0 auto;min-width:0}
+h1,h2,h3{margin:0;font-weight:600;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:18px 0 10px}
+.top h1{font-size:22px;letter-spacing:-.01em}
+.pill{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:2px 10px;white-space:nowrap}
+.banner{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn);border-radius:6px;padding:10px 12px;margin:0 0 10px;font-size:14px}
+.banner b{font-weight:600}
+.editbar{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--accent);color:var(--accent-ink);border-radius:6px;padding:8px 8px 8px 14px;margin:8px 0 14px;font-weight:500}
+.editbar .btn{background:transparent;color:inherit;border-color:currentColor}
+.seg{display:flex;overflow-x:auto;scrollbar-width:none;border:1px solid var(--line);border-radius:6px;background:var(--surface);margin:8px 0 14px}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:1 0 auto;border:0;background:transparent;padding:10px 16px;font-weight:500;color:var(--muted);cursor:pointer;min-height:44px;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 14px 16px;margin-bottom:14px}
+.panel h2{font-size:17px;margin-bottom:4px}
+.panel h3.grp{font-size:14px;margin:18px 0 2px;padding-top:14px;border-top:1px solid var(--line)}
+.sub{color:var(--muted);font-size:13.5px;margin:0 0 12px}
+.fld{display:block;margin:0 0 12px;min-width:0}
+.fld>span{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.fld>span i{font-style:normal;color:var(--accent);font-size:11px;letter-spacing:.04em;text-transform:uppercase;margin-left:6px}
+input,select,textarea{width:100%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 11px;min-height:44px}
+input.mono,textarea.mono{font-family:var(--font-mono);font-size:14px}
+input.bad{border-color:var(--danger)}
+.inrow{display:flex;gap:8px;min-width:0}
+.inrow input{flex:1}
+.hint{font-size:12.5px;color:var(--muted);margin-top:3px}
+.err{color:var(--danger);font-size:13.5px;margin:6px 0 0;min-height:1em}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:10px 14px;min-height:44px;font-weight:500;cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.danger{background:var(--danger);color:#fff;border-color:var(--danger)}
+.btn.small{min-height:34px;padding:4px 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.actions .btn{flex:1 1 160px}
+.tools{display:flex;gap:8px;margin-bottom:12px}
+.rec{background:var(--surface);border:1px solid var(--line);border-radius:8px;margin-bottom:12px;overflow:hidden}
+.rec-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px 14px 8px}
+.rec-h h3{font-size:16px}
+.rec-h p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.rec-h .btns{display:flex;gap:6px;flex:0 0 auto}
+.rows{margin:0;padding:0 14px 6px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px dashed var(--line);min-width:0}
+.row dt{color:var(--muted);font-size:13px;flex:0 0 auto;max-width:42%}
+.row dd{margin:0;text-align:right;min-width:0;overflow-wrap:anywhere;font-family:var(--font-mono);font-size:13.5px}
+.row dd.plain{font-family:var(--font-body);font-size:14.5px}
+.row dd.pre{white-space:pre-wrap}
+.banner div+div{margin-top:4px}
+.mask{display:inline-block;background:var(--mask);color:var(--muted);border-radius:4px;padding:1px 8px;letter-spacing:.2em}
+.secret-line{display:flex;align-items:center;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.rec-f{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 14px 12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.empty{border:1px dashed var(--line);border-radius:8px;padding:22px 16px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);margin-bottom:4px}
+.stat{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px dashed var(--line);font-size:14px}
+.stat:first-of-type{border-top:0}
+.stat span:last-child{font-family:var(--font-mono);font-size:13.5px;text-align:right}
+.ok{color:var(--ok)} .warnt{color:var(--warn)}
+.tabbar{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border-top:1px solid var(--line);
+  padding:0 max(8px,env(safe-area-inset-left,0px)) env(safe-area-inset-bottom,0px) max(8px,env(safe-area-inset-right,0px));z-index:5}
+.tabbar button{border:0;background:transparent;padding:10px 4px 12px;min-height:56px;color:var(--muted);font-weight:500;font-size:13px;cursor:pointer}
+.tabbar button[aria-current="page"]{color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
+.scrim{position:fixed;inset:0;background:rgba(8,14,20,.6);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:var(--surface);width:100%;max-width:560px;border-radius:12px 12px 0 0;padding:18px max(16px,env(safe-area-inset-left,0px)) calc(18px + env(safe-area-inset-bottom,0px));max-height:90%;overflow:auto}
+.sheet h2{font-size:18px;margin-bottom:4px}
+.sheet .sub{margin-bottom:14px}
+.sheet .actions .btn{flex:1 1 120px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(72px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:6px;font-size:14px;z-index:30;max-width:90%;text-align:center}
+.check{display:flex;gap:10px;align-items:flex-start;margin:6px 0 12px;font-size:14px}
+.check input{width:22px;min-height:22px;height:22px;margin-top:1px;flex:0 0 auto}
+textarea{min-height:96px;resize:vertical}
+.ready{border:1px solid var(--accent);border-radius:8px;padding:12px;margin-top:12px}
+.ready b{display:block;margin-bottom:2px}
+@media (prefers-reduced-motion:no-preference){.btn{transition:background-color .15s}}
+</style>
+</head>
+<body>
+<noscript>This app needs JavaScript turned on.</noscript>
+<div class="app">
+  <header class="top">
+    <h1>Banking Vault</h1>
+    <span class="pill" id="pinPill">PIN not set</span>
+  </header>
+  <div id="banners"></div>
+
+  <main>
+    <section id="view-add" aria-label="Add or edit details">
+      <div class="editbar" id="editBar" hidden><span id="editLabel">Editing</span><button class="btn small" id="btnCancelEdit" type="button">Cancel edit</button></div>
+      <div class="seg" role="tablist" id="addSeg"></div>
+      <div id="forms"></div>
+    </section>
+
+    <section id="view-saved" aria-label="Saved details" hidden>
+      <div class="seg" role="tablist" id="savedSeg"></div>
+      <div class="tools"><input id="search" type="search" placeholder="Search saved entries" aria-label="Search saved entries"></div>
+      <div id="list"></div>
+    </section>
+
+    <section id="view-backup" aria-label="Backup and export" hidden>
+      <div class="panel">
+        <h2>Backup</h2>
+        <p class="sub">The app works fully offline. Turn the internet on only when you upload a backup. Your data lives only on this phone, so a backup is the way back if the phone is lost.</p>
+        <div id="backupStatus"></div>
+        <div class="actions"><button class="btn primary" id="btnBackup" type="button">Create backup</button></div>
+        <div id="ready" class="ready" hidden>
+          <b id="readyName"></b><span class="hint" id="readyInfo"></span>
+          <div class="actions">
+            <button class="btn primary" id="btnShare" type="button">Save to Google Drive</button>
+            <button class="btn" id="btnDownload" type="button">Download file</button>
+            <button class="btn" id="btnCopy" type="button">Copy as text</button>
+          </div>
+          <p class="hint" id="shareHint">Tap "Save to Google Drive", then choose Drive in the share menu. This is the only step that needs internet.</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Restore from a backup</h2>
+        <p class="sub">Replaces everything in this vault with the contents of the backup.</p>
+        <label class="fld"><span>Backup file</span><input id="restoreFile" type="file" accept=".json,application/json,text/plain"></label>
+        <label class="fld"><span>Or paste backup text</span><textarea id="restoreText" class="mono" placeholder="Paste the backup text here"></textarea></label>
+        <div class="actions"><button class="btn" id="btnRestore" type="button">Restore</button></div>
+      </div>
+
+      <div class="panel">
+        <h2>Export to Excel</h2>
+        <p class="sub">A readable .xlsx copy with one sheet each for banking, debit cards and credit cards.</p>
+        <label class="check"><input type="checkbox" id="xlPlain"><span>Include passwords, MPIN, CVV, card PIN, card numbers and secret notes in plain text. Asks for your PIN.</span></label>
+        <div class="actions"><button class="btn" id="btnExcel" type="button">Export to Excel</button></div>
+        <p class="hint">Without the box ticked, those columns say "Encrypted, not exported".</p>
+      </div>
+    </section>
+
+    <section id="view-settings" aria-label="Settings" hidden>
+      <div class="panel">
+        <h2>6-digit PIN</h2>
+        <p class="sub">The PIN unlocks the original passwords and is asked every time you save secrets or view them.</p>
+        <div class="actions"><button class="btn primary" id="btnPin" type="button">Set 6-digit PIN</button></div>
+        <p class="hint">Do not forget the PIN. It cannot be recovered, and a restored backup uses the same PIN.</p>
+      </div>
+      <div class="panel" id="installPanel" hidden>
+        <h2>Install on this phone</h2>
+        <p class="sub">Adds an icon to your home screen and opens like a normal app.</p>
+        <div class="actions"><button class="btn" id="btnInstall" type="button">Install app</button></div>
+      </div>
+      <div class="panel">
+        <h2>How your data is protected</h2>
+        <p class="sub" style="margin:0">Passwords, MPIN, CVV, card PIN, card numbers and secret notes are encrypted on this phone (AES-256) with a key made from your PIN. Other fields, such as bank name, IFSC, PAN, PRAN, UAN and policy numbers, are stored readable so you can search them. The app never sends anything over the internet. A 6-digit PIN is a quick lock, so each backup file gets its own longer passphrase.</p>
+      </div>
+      <div class="panel">
+        <h2>Erase everything</h2>
+        <p class="sub">Deletes all entries and the PIN from this phone. Backups you saved are not touched.</p>
+        <div class="actions"><button class="btn danger" id="btnErase" type="button">Erase all data</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<nav class="tabbar" aria-label="Sections">
+  <button type="button" data-tab="add" aria-current="page">Add</button>
+  <button type="button" data-tab="saved">Saved</button>
+  <button type="button" data-tab="backup">Backup</button>
+  <button type="button" data-tab="settings">Settings</button>
+</nav>
+
+<div id="modal" class="scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <h2 id="mTitle"></h2>
+    <p class="sub" id="mSub"></p>
+    <div id="mBody"></div>
+    <p class="err" id="mErr" role="alert"></p>
+    <div class="actions"><button class="btn" id="mCancel" type="button">Cancel</button><button class="btn primary" id="mOk" type="button">Confirm</button></div>
+  </div>
+</div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- form definitions ---------- */
+var ACCT_TYPES=['Savings','Current','Salary','Fixed Deposit','Recurring Deposit','NRI'];
+var CARD_TYPES=['Visa','Mastercard','RuPay','American Express','Diners Club'];
+var EXPIRY={k:'Expiry (MM/YY)',mono:1,re:/^(0[1-9]|1[0-2])\/\d{2}$/,msg:'Expiry should look like 08/29.',hint:'Month and year, for example 08/29'};
+var CARDNO={k:'Card Number',secret:1,num:1,re:/^\d{12,19}$/,msg:'Card Number should be 12 to 19 digits.',strip:1};
+var CVV={k:'CVV',secret:1,num:1,re:/^\d{3,4}$/,msg:'CVV should be 3 or 4 digits.'};
+var CPIN={k:'Card PIN',secret:1,num:1,re:/^\d{4,6}$/,msg:'Card PIN should be 4 to 6 digits.'};
+var NOTES={k:'Secret Notes',secret:1,hint:'Anything else you want kept private, such as a security answer.'};
+var DAY=function(k){return {k:k,num:1,hint:'Day of the month, 1 to 31',re:/^([1-9]|[12]\d|3[01])$/,msg:k+' should be a day from 1 to 31.'}};
+var EML=function(){return {k:'Registered Email',re:/^\S+@\S+\.\S+$/,msg:'Registered Email should look like name@example.com.'}};
+var MOB=function(){return {k:'Registered Mobile',mono:1,re:/^\+?[\d\s-]{7,16}$/,msg:'Registered Mobile should be a phone number.'}};
+var MONEY=/^\d[\d,]*(\.\d{1,2})?$/;
+var INS_TYPES=['Life','Term life','Health','Motor / Vehicle','Home','Travel','Personal accident','Endowment','ULIP','Pension / Annuity','Other'];
+var PAY_TYPES=['Monthly','Quarterly','Half-yearly','Yearly','Single premium','Limited pay'];
+var FORMS={
+  banking:{tab:'Bank',title:'Banking details',sheet:'Banking',fields:[
+    {k:'Account Number',mono:1,num:1},
+    {k:'Account Type',opts:ACCT_TYPES},
+    {k:'Name'},
+    {k:'Bank'},
+    {k:'IFSC Code',mono:1,upper:1,hint:'11 characters, for example SBIN0001234',re:/^[A-Z]{4}0[A-Z0-9]{6}$/,msg:'IFSC Code should be 4 letters, a zero, then 6 letters or digits.'},
+    {k:'Customer Id',mono:1},
+    {k:'Login Password',secret:1},
+    {k:'Transaction Password',secret:1},
+    {k:'MPIN',secret:1,num:1},
+    {k:'Branch'},
+    NOTES],
+    head:function(f){return f['Bank']||'Bank account'},
+    line:function(f){return [f['Account Type'],f['Name']].filter(Boolean).join(' · ')}},
+  debit:{tab:'Debit card',title:'Debit card details',sheet:'Debit Cards',fields:[
+    {k:'Bank'},
+    {k:'Name on Card'},
+    CARDNO,EXPIRY,CVV,CPIN,
+    {k:'Card Type',opts:CARD_TYPES},
+    {k:'Linked Account Number',mono:1,num:1},
+    NOTES],
+    head:function(f){return f['Bank']||'Debit card'},
+    line:function(f){return [f['Card Type'],f['Name on Card'],f['Expiry (MM/YY)']&&('exp '+f['Expiry (MM/YY)'])].filter(Boolean).join(' · ')}},
+  credit:{tab:'Credit card',title:'Credit card details',sheet:'Credit Cards',fields:[
+    {k:'Bank',label:'Bank or card issuer',hint:'The issuer is enough. A bank account is not needed.'},
+    {k:'Name on Card'},
+    CARDNO,EXPIRY,CVV,CPIN,
+    {k:'Card Type',opts:CARD_TYPES},
+    {k:'Credit Limit',mono:1,num:1},
+    DAY('Billing Date'),DAY('Due Date'),
+    {k:'Online Username',group:'Card login (for cards without a bank account)',hint:'Username or ID for the issuer app or website.'},
+    {k:'Online Login Password',secret:1},
+    {k:'Online Transaction Password',secret:1},
+    {k:'Registered Mobile',mono:1,re:/^\+?[\d\s-]{7,16}$/,msg:'Registered Mobile should be a phone number.'},
+    {k:'Registered Email',re:/^\S+@\S+\.\S+$/,msg:'Registered Email should look like name@example.com.'},
+    {k:'Website / App',hint:'For example the issuer website or app name.'},
+    {k:'Customer Care Number',mono:1},
+    NOTES],
+    head:function(f){return f['Bank']||'Credit card'},
+    line:function(f){return [f['Card Type'],f['Name on Card'],f['Expiry (MM/YY)']&&('exp '+f['Expiry (MM/YY)'])].filter(Boolean).join(' · ')}},
+  accounts:{tab:'Logins',title:'Login details',sheet:'Logins',req:'App',fields:[
+    {k:'App',label:'App or service',suggest:['PAN','PRAN (NPS)','NPS','EPFO (UAN)','LIC','IRCTC','APSRTC','Income Tax e-Filing','Aadhaar','DigiLocker','Passport','Gmail','Other'],hint:'Pick one from the list or type your own.'},
+    {k:'Unique Id',label:'Unique Id (PAN, PRAN, UAN, customer id...)',mono:1},
+    {k:'Name',label:'Name as registered'},
+    {k:'Date of Birth',date:1},
+    {k:'Username'},
+    {k:'Password',secret:1},
+    {k:'Second Password or PIN',secret:1},
+    EML(),MOB(),
+    {k:'Website / App',hint:'The website address or app name.'},
+    {k:'Other Details',area:1,hint:'Anything else, such as which email gets the alerts.'},
+    NOTES],
+    head:function(f){return f['App']||'Login'},
+    line:function(f){return [f['Name'],f['Username']].filter(Boolean).join(' · ')}},
+  insurance:{tab:'Insurance',title:'Insurance details',sheet:'Insurance',req:'Insurer',fields:[
+    {k:'Insurer',hint:'For example LIC, HDFC Life, Star Health.'},
+    {k:'Insurance Type',opts:INS_TYPES},
+    {k:'Plan / Policy Name'},
+    {k:'Policy Number',mono:1},
+    {k:'Holder Name'},
+    {k:'Date of Birth',label:'Holder date of birth',date:1},
+    {k:'Nominee'},
+    {k:'Nominee Relationship'},
+    {k:'Commencement Date',date:1},
+    {k:'Maturity Date',date:1},
+    {k:'Premium End Date',date:1,hint:'The last date a premium is payable.'},
+    {k:'Coverage Amount',label:'Coverage amount (sum assured)',mono:1,money:1,re:MONEY,msg:'Coverage amount should be a number.'},
+    {k:'Premium Amount',mono:1,money:1,re:MONEY,msg:'Premium amount should be a number.'},
+    {k:'Premium Pay Type',opts:PAY_TYPES},
+    {k:'Premium Due Date',label:'Next premium due date',date:1,hint:'Change this after each payment. The app shows a warning 15 days before.'},
+    {k:'Agent / Contact'},
+    {k:'Other Details',area:1,hint:'Riders, claim helpline, where the paper policy is kept.'},
+    NOTES],
+    head:function(f){return f['Insurer']||'Insurance'},
+    line:function(f){return [f['Insurance Type'],f['Plan / Policy Name']||f['Policy Number']].filter(Boolean).join(' · ')},
+    check:function(v){
+      var c=v['Commencement Date'];
+      if(c&&v['Maturity Date']&&v['Maturity Date']<c)return {k:'Maturity Date',msg:'Maturity Date cannot be before the Commencement Date.'};
+      if(c&&v['Premium End Date']&&v['Premium End Date']<c)return {k:'Premium End Date',msg:'Premium End Date cannot be before the Commencement Date.'};
+      return null;
+    }}
+};
+var TYPES=['banking','debit','credit','accounts','insurance'];
+function lab(f){return f.label||f.k}
+function reqField(def){var k=def.req||'Bank';return def.fields.filter(function(f){return f.k===k})[0]}
+var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function fmtDay(iso){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||'');return m?(m[3]+'-'+MON[+m[2]-1]+'-'+m[1]):(iso||'')}
+function fmtMoney(v){var n=Number(String(v).replace(/,/g,''));return isNaN(n)?v:'\u20B9 '+n.toLocaleString('en-IN')}
+function daysUntil(iso){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||'');if(!m)return null;var d=new Date(+m[1],+m[2]-1,+m[3]),t=new Date();t.setHours(0,0,0,0);return Math.round((d-t)/86400000)}
+
+/* ---------- small helpers ---------- */
+function $(id){return document.getElementById(id)}
+function el(tag,attrs){
+  var n=document.createElement(tag),i,a=attrs||{};
+  Object.keys(a).forEach(function(k){
+    if(k==='class')n.className=a[k]; else if(k==='text')n.textContent=a[k]; else n.setAttribute(k,a[k]);
+  });
+  for(i=2;i<arguments.length;i++){var c=arguments[i]; if(c!=null)n.append(c.nodeType?c:document.createTextNode(c));}
+  return n;
+}
+var enc=new TextEncoder(),dec=new TextDecoder();
+function b64(u8){var s='',i;for(i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)}
+function unb64(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})}
+function concat(a,b){var r=new Uint8Array(a.length+b.length);r.set(a,0);r.set(b,a.length);return r}
+function rand(n){return crypto.getRandomValues(new Uint8Array(n))}
+function fmtDate(ts){try{return new Date(ts).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}catch(e){return new Date(ts).toISOString()}}
+function dayStamp(){var d=new Date(),p=function(n){return String(n).padStart(2,'0')};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
+var toastTimer=null;
+function toast(msg){var t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.hidden=true},3400)}
+function copyText(t){
+  try{return navigator.clipboard.writeText(t).then(function(){return true},function(){return false})}
+  catch(e){return Promise.resolve(false)}
+}
+
+/* ---------- crypto ---------- */
+var PIN_ITER=150000,BACKUP_ITER=300000;
+var CRYPTO_OK=!!(window.crypto&&crypto.subtle);
+function baseKey(secret){return crypto.subtle.importKey('raw',enc.encode(secret),'PBKDF2',false,['deriveBits','deriveKey'])}
+function aesKey(secret,salt,iter){
+  return baseKey(secret).then(function(bk){
+    return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:salt,iterations:iter},bk,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  });
+}
+function pinVerifier(pin,salt){
+  return baseKey(pin).then(function(bk){
+    return crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:concat(salt,enc.encode('verify')),iterations:PIN_ITER},bk,256);
+  }).then(function(bits){return b64(new Uint8Array(bits))});
+}
+function encField(key,text){
+  var iv=rand(12);
+  return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},key,enc.encode(text)).then(function(ct){return b64(iv)+'.'+b64(new Uint8Array(ct))});
+}
+function decField(key,token){
+  var p=token.split('.');
+  return crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(p[0])},key,unb64(p[1])).then(function(pt){return dec.decode(pt)});
+}
+
+/* ---------- state + storage ---------- */
+var STORE_KEY='bankingVault.v1';
+var storageOK=true;
+function freshState(){return {v:1,pin:null,banking:[],debit:[],credit:[],accounts:[],insurance:[],lastBackup:null,changes:0}}
+function validState(s){
+  if(!s||s.v!==1)return false;
+  TYPES.forEach(function(t){if(s[t]===undefined)s[t]=[]});
+  if(!TYPES.every(function(t){return Array.isArray(s[t])}))return false;
+  if(s.pin!==null&&!(s.pin&&typeof s.pin.salt==='string'&&typeof s.pin.ver==='string'))return false;
+  return true;
+}
+function loadState(){
+  try{
+    localStorage.setItem('bv.probe','1');localStorage.removeItem('bv.probe');
+    var raw=localStorage.getItem(STORE_KEY);
+    if(raw){var s=JSON.parse(raw);if(validState(s))return s;}
+  }catch(e){storageOK=false}
+  return freshState();
+}
+var state=loadState();
+function persist(){
+  try{localStorage.setItem(STORE_KEY,JSON.stringify(state));storageOK=true}catch(e){storageOK=false}
+  renderBanners();
+}
+function totalEntries(){return TYPES.reduce(function(n,t){return n+state[t].length},0)}
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+
+/* ---------- modal dialog ---------- */
+function dialog(o){
+  return new Promise(function(resolve){
+    var modal=$('modal'),body=$('mBody'),err=$('mErr'),ok=$('mOk'),cancel=$('mCancel'),prevFocus=document.activeElement;
+    $('mTitle').textContent=o.title;$('mSub').textContent=o.sub||'';body.replaceChildren();err.textContent='';
+    var inputs=(o.inputs||[]).map(function(d){
+      var i=el('input',{type:d.type||'password',autocomplete:'off',autocapitalize:'off',spellcheck:'false'});
+      if(d.inputmode)i.setAttribute('inputmode',d.inputmode);
+      if(d.maxlength)i.setAttribute('maxlength',d.maxlength);
+      body.append(el('label',{class:'fld'},el('span',{text:d.label}),i));
+      return i;
+    });
+    ok.textContent=o.ok||'Confirm';ok.className='btn '+(o.danger?'danger':'primary');
+    modal.hidden=false;
+    if(inputs[0])inputs[0].focus();else ok.focus();
+    function done(v){modal.hidden=true;modal.onkeydown=null;ok.onclick=null;cancel.onclick=null;body.replaceChildren();if(prevFocus&&prevFocus.focus)try{prevFocus.focus()}catch(e){}resolve(v)}
+    function submit(){
+      var vals=inputs.map(function(i){return i.value});
+      if(!o.validate){done(vals);return}
+      ok.disabled=true;err.textContent='';
+      Promise.resolve().then(function(){return o.validate(vals)}).then(function(msg){
+        ok.disabled=false;
+        if(msg){err.textContent=msg;return}
+        done(vals);
+      },function(e){ok.disabled=false;err.textContent=(e&&e.message)||'Something went wrong.'});
+    }
+    ok.onclick=submit;cancel.onclick=function(){done(null)};
+    modal.onkeydown=function(e){if(e.key==='Escape')done(null);else if(e.key==='Enter'&&e.target.tagName!=='TEXTAREA'){e.preventDefault();submit()}};
+  });
+}
+
+/* ---------- PIN flows ---------- */
+var fails=0,lockUntil=0;
+function weakPin(p){return /^(\d)\1{5}$/.test(p)||p==='123456'||p==='654321'||p==='012345'}
+function setPinFlow(){
+  var res=null;
+  return dialog({title:'Set a 6-digit PIN',sub:'This PIN unlocks your original passwords. Choose something you will remember.',
+    inputs:[{label:'New PIN (6 digits)',inputmode:'numeric',maxlength:6},{label:'Repeat the PIN',inputmode:'numeric',maxlength:6}],ok:'Set PIN',
+    validate:function(v){
+      if(!/^\d{6}$/.test(v[0]))return 'The PIN must be exactly 6 digits.';
+      if(weakPin(v[0]))return 'That PIN is too easy to guess. Pick a different one.';
+      if(v[0]!==v[1])return 'The two PINs do not match.';
+      var salt=rand(16);
+      return pinVerifier(v[0],salt).then(function(ver){return aesKey(v[0],salt,PIN_ITER).then(function(k){res={pin:{salt:b64(salt),ver:ver},key:k};return null})});
+    }}).then(function(v){
+      if(!v)return null;
+      state.pin=res.pin;persist();renderPin();toast('PIN set');return res.key;
+    });
+}
+function pinPrompt(title,sub){
+  if(!state.pin)return setPinFlow();
+  var key=null;
+  return dialog({title:title,sub:sub||'Enter your 6-digit PIN.',inputs:[{label:'PIN',inputmode:'numeric',maxlength:6}],ok:'Unlock',
+    validate:function(v){
+      var now=Date.now();
+      if(now<lockUntil)return 'Too many wrong tries. Wait '+Math.ceil((lockUntil-now)/1000)+' seconds.';
+      if(!/^\d{6}$/.test(v[0]))return 'Enter exactly 6 digits.';
+      var salt=unb64(state.pin.salt);
+      return pinVerifier(v[0],salt).then(function(ver){
+        if(ver!==state.pin.ver){
+          fails++;
+          if(fails>=5){fails=0;lockUntil=Date.now()+30000;return 'Too many wrong tries. Wait 30 seconds.'}
+          return 'Wrong PIN.';
+        }
+        fails=0;
+        return aesKey(v[0],salt,PIN_ITER).then(function(k){key=k;return null});
+      });
+    }}).then(function(v){return v?key:null});
+}
+function changePinFlow(){
+  if(!state.pin){setPinFlow();return}
+  var oldKey=null,newKey=null,newPin=null;
+  dialog({title:'Change PIN',sub:'Everything encrypted with the old PIN is re-encrypted with the new one.',
+    inputs:[{label:'Current PIN',inputmode:'numeric',maxlength:6},{label:'New PIN (6 digits)',inputmode:'numeric',maxlength:6},{label:'Repeat the new PIN',inputmode:'numeric',maxlength:6}],ok:'Change PIN',
+    validate:function(v){
+      var now=Date.now();
+      if(now<lockUntil)return 'Too many wrong tries. Wait '+Math.ceil((lockUntil-now)/1000)+' seconds.';
+      if(!/^\d{6}$/.test(v[0])||!/^\d{6}$/.test(v[1]))return 'PINs must be exactly 6 digits.';
+      if(weakPin(v[1]))return 'The new PIN is too easy to guess.';
+      if(v[1]!==v[2])return 'The new PINs do not match.';
+      var oldSalt=unb64(state.pin.salt);
+      return pinVerifier(v[0],oldSalt).then(function(ver){
+        if(ver!==state.pin.ver){fails++;if(fails>=5){fails=0;lockUntil=Date.now()+30000}return 'The current PIN is wrong.'}
+        fails=0;
+        return aesKey(v[0],oldSalt,PIN_ITER).then(function(k){oldKey=k;
+          var ns=rand(16);
+          return pinVerifier(v[1],ns).then(function(nv){return aesKey(v[1],ns,PIN_ITER).then(function(nk){newKey=nk;newPin={salt:b64(ns),ver:nv};return null})});
+        });
+      });
+    }}).then(function(v){
+      if(!v)return;
+      var jobs=[],plan=[];
+      TYPES.forEach(function(t){state[t].forEach(function(r){Object.keys(r.s||{}).forEach(function(label){
+        plan.push({r:r,label:label});
+        jobs.push(decField(oldKey,r.s[label]).then(function(txt){return encField(newKey,txt)}));
+      })})});
+      return Promise.all(jobs).then(function(out){
+        plan.forEach(function(p,i){p.r.s[p.label]=out[i]});
+        state.pin=newPin;state.changes++;persist();toast('PIN changed');
+      },function(){toast('Could not change the PIN. Nothing was modified.')});
+    });
+}
+
+/* ---------- tabs ---------- */
+var tab='add',addType='banking',savedType='banking',editing=null;
+function showTab(t){
+  tab=t;
+  ['add','saved','backup','settings'].forEach(function(n){$('view-'+n).hidden=(n!==t)});
+  Array.prototype.forEach.call(document.querySelectorAll('.tabbar button'),function(b){
+    if(b.dataset.tab===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+  });
+  if(t==='saved')renderList();
+  if(t==='backup')renderBackup();
+  window.scrollTo(0,0);
+}
+function buildSeg(host,current,onPick){
+  host.replaceChildren();
+  TYPES.forEach(function(t){
+    var b=el('button',{type:'button',role:'tab','aria-selected':String(t===current),text:FORMS[t].tab});
+    b.onclick=function(){onPick(t)};host.append(b);
+  });
+  var sel=host.querySelector('[aria-selected="true"]');
+  if(sel)host.scrollLeft=Math.max(0,sel.offsetLeft-host.offsetLeft-16);
+}
+Array.prototype.forEach.call(document.querySelectorAll('.tabbar button'),function(b){b.onclick=function(){showTab(b.dataset.tab)}});
+
+/* ---------- add / edit forms ---------- */
+var formEls={};
+function buildForms(){
+  var host=$('forms');
+  TYPES.forEach(function(t){
+    var def=FORMS[t],form=el('form',{novalidate:'novalidate','data-type':t}),
+        panel=el('div',{class:'panel'}),inputs={},rms={};
+    var h2=el('h2',{text:def.title});
+    panel.append(h2,el('p',{class:'sub',text:'Fields marked Encrypted are locked with your PIN when you save. Only '+lab(reqField(def)).toLowerCase()+' is required.'}));
+    def.fields.forEach(function(f,idx){
+      var id='f-'+t+'-'+idx,inp;
+      if(f.group)panel.append(el('h3',{class:'grp',text:f.group}));
+      if(f.opts){
+        inp=el('select',{id:id});inp.append(el('option',{value:'',text:'Select'}));
+        f.opts.forEach(function(o){inp.append(el('option',{value:o,text:o}))});
+      }else if(f.area){
+        inp=el('textarea',{id:id,autocomplete:'off',spellcheck:'false'});
+      }else if(f.date){
+        inp=el('input',{id:id,type:'date'});
+      }else{
+        inp=el('input',{id:id,type:f.secret?'password':'text',autocomplete:'off',autocapitalize:f.upper?'characters':'off',spellcheck:'false'});
+        if(f.suggest){var dlId='dl-'+t+'-'+idx,dlEl=el('datalist',{id:dlId});f.suggest.forEach(function(o){dlEl.append(el('option',{value:o}))});panel.append(dlEl);inp.setAttribute('list',dlId)}
+        if(f.num)inp.setAttribute('inputmode','numeric');
+        if(f.mono)inp.className='mono';
+        if(f.k==='Expiry (MM/YY)')inp.setAttribute('placeholder','MM/YY');
+        if(f.k==='IFSC Code')inp.setAttribute('maxlength','11');
+      }
+      inputs[f.k]=inp;
+      var lb=el('span',{text:lab(f)});if(f.secret)lb.append(el('i',{text:'Encrypted'}));
+      var wrap=el('label',{class:'fld',for:id},lb);
+      if(f.secret){
+        var tg=el('button',{type:'button',class:'btn small','aria-label':'Show or hide '+f.k,text:'Show'});
+        tg.onclick=function(){var hid=inp.type==='password';inp.type=hid?'text':'password';tg.textContent=hid?'Hide':'Show'};
+        var rm=el('button',{type:'button',class:'btn small',text:'Remove saved'});rm.hidden=true;
+        rm.onclick=function(){
+          if(!editing)return;
+          editing.removed[f.k]=!editing.removed[f.k];
+          rm.textContent=editing.removed[f.k]?'Keep saved':'Remove saved';
+          inp.placeholder=editing.removed[f.k]?'Will be removed when you save':'Saved. Leave blank to keep it';
+        };
+        rms[f.k]=rm;
+        wrap.append(el('div',{class:'inrow'},inp,tg,rm));
+      }else wrap.append(inp);
+      if(f.hint)wrap.append(el('div',{class:'hint',text:f.hint}));
+      panel.append(wrap);
+    });
+    var err=el('p',{class:'err',role:'alert'}),btn=el('button',{type:'submit',class:'btn primary',text:'Save'}),
+        clr=el('button',{type:'button',class:'btn',text:'Clear form'});
+    clr.onclick=function(){if(editing)return cancelEdit();resetForm(t);err.textContent=''};
+    panel.append(err,el('div',{class:'actions'},btn,clr));
+    form.append(panel);host.append(form);
+    form.onsubmit=function(e){e.preventDefault();saveEntry(t,err,btn)};
+    formEls[t]={form:form,inputs:inputs,err:err,h2:h2,btn:btn,clr:clr,rms:rms};
+  });
+  showForm();
+}
+function showForm(){
+  TYPES.forEach(function(t){formEls[t].form.hidden=(t!==addType)});
+  $('addSeg').hidden=!!editing;
+  buildSeg($('addSeg'),addType,function(t){addType=t;showForm()});
+}
+function resetForm(t){
+  FORMS[t].fields.forEach(function(f){
+    var i=formEls[t].inputs[f.k];i.value='';i.classList.remove('bad');i.placeholder=(f.k==='Expiry (MM/YY)')?'MM/YY':'';
+    if(f.secret){i.type='password';var rm=formEls[t].rms[f.k];rm.hidden=true;rm.textContent='Remove saved'}
+  });
+  Array.prototype.forEach.call(formEls[t].form.querySelectorAll('.inrow .btn'),function(b){if(b.textContent==='Hide')b.textContent='Show'});
+  formEls[t].err.textContent='';
+}
+function setEditUI(on,t,head){
+  $('editBar').hidden=!on;
+  if(on)$('editLabel').textContent='Editing: '+head;
+  TYPES.forEach(function(x){
+    formEls[x].h2.textContent=(on&&x===t)?'Edit '+FORMS[x].title.toLowerCase():FORMS[x].title;
+    formEls[x].btn.textContent=(on&&x===t)?'Save changes':'Save';
+    formEls[x].clr.textContent=(on&&x===t)?'Cancel edit':'Clear form';
+  });
+}
+function startEdit(t,rec){
+  editing={type:t,id:rec.id,removed:{}};addType=t;
+  TYPES.forEach(resetForm);
+  FORMS[t].fields.forEach(function(f){
+    var i=formEls[t].inputs[f.k];
+    if(f.secret){
+      if(rec.s&&rec.s[f.k]){i.placeholder='Saved. Leave blank to keep it';formEls[t].rms[f.k].hidden=false}
+    }else i.value=rec.f[f.k]||'';
+  });
+  setEditUI(true,t,FORMS[t].head(rec.f));showForm();showTab('add');
+}
+function cancelEdit(){
+  if(!editing)return;
+  var t=editing.type;editing=null;resetForm(t);setEditUI(false);showForm();toast('Edit cancelled');
+}
+$('btnCancelEdit').onclick=cancelEdit;
+
+function saveEntry(t,errEl,btn){
+  var def=FORMS[t],vals={},msgs=[],first=null,rec=null;
+  if(editing){rec=state[t].filter(function(x){return x.id===editing.id})[0];if(!rec){editing=null;setEditUI(false);showForm();toast('That entry no longer exists.');return}}
+  def.fields.forEach(function(f){
+    var i=formEls[t].inputs[f.k],v=(i.value||'').trim();
+    if(f.upper)v=v.toUpperCase();
+    if(f.strip)v=v.replace(/[\s-]/g,'');
+    i.classList.remove('bad');
+    if(v&&f.re&&!f.re.test(v)){i.classList.add('bad');msgs.push(f.msg);if(!first)first=i}
+    if(v)vals[f.k]=v;
+  });
+  var rf=reqField(def);
+  if(!vals[rf.k]){var bi=formEls[t].inputs[rf.k];bi.classList.add('bad');msgs.unshift('Enter the '+lab(rf).toLowerCase()+'.');first=bi}
+  if(def.check){var cm=def.check(vals);if(cm){msgs.push(cm.msg);formEls[t].inputs[cm.k].classList.add('bad');if(!first)first=formEls[t].inputs[cm.k]}}
+  if(msgs.length){errEl.textContent=msgs[0];if(first)first.focus();return}
+  errEl.textContent='';
+  var newSecrets=def.fields.filter(function(f){return f.secret&&vals[f.k]}).map(function(f){return f.k});
+  btn.disabled=true;
+  var keyP=newSecrets.length?pinPrompt('Enter PIN to encrypt','Your passwords and card secrets are locked with this PIN before they are stored.'):Promise.resolve(null);
+  keyP.then(function(key){
+    if(newSecrets.length&&!key){btn.disabled=false;return}
+    var f2={},s2=rec?JSON.parse(JSON.stringify(rec.s||{})):{};
+    def.fields.forEach(function(f){
+      if(f.secret){if(!vals[f.k]&&editing&&editing.removed[f.k])delete s2[f.k]}
+      else if(vals[f.k])f2[f.k]=vals[f.k];
+    });
+    return Promise.all(newSecrets.map(function(k){return encField(key,vals[k])})).then(function(cts){
+      newSecrets.forEach(function(k,i){s2[k]=cts[i]});
+      if(rec){
+        rec.f=f2;rec.s=s2;rec.updatedAt=Date.now();state.changes++;persist();
+        editing=null;resetForm(t);setEditUI(false);showForm();btn.disabled=false;
+        savedType=t;showTab('saved');toast('Changes saved');
+      }else{
+        state[t].unshift({id:b64(rand(9)).replace(/[+/=]/g,'x'),savedAt:Date.now(),f:f2,s:s2});
+        state.changes++;persist();resetForm(t);btn.disabled=false;
+        toast('Saved. '+(newSecrets.length?'Secrets are encrypted. ':'')+state[t].length+' in '+def.title.toLowerCase()+'.');
+      }
+    });
+  }).catch(function(){btn.disabled=false;errEl.textContent='Could not save. Please try again.'});
+}
+
+/* ---------- saved list ---------- */
+var shown={},shownTimers={};
+function clearShown(){shown={};Object.keys(shownTimers).forEach(function(k){clearTimeout(shownTimers[k])});shownTimers={}}
+function reveal(rec,labels){
+  var title=labels.length>1?'Enter PIN to show all':'Enter PIN to show '+labels[0];
+  return pinPrompt(title,'The original values appear for 20 seconds, then hide again.').then(function(key){
+    if(!key)return;
+    return Promise.all(labels.map(function(l){return decField(key,rec.s[l]).catch(function(){return null})})).then(function(vs){
+      labels.forEach(function(l,i){
+        var k=rec.id+'|'+l;
+        shown[k]=vs[i]===null?'(could not decrypt)':vs[i];
+        clearTimeout(shownTimers[k]);
+        shownTimers[k]=setTimeout(function(){delete shown[k];if(tab==='saved')renderList()},20000);
+      });
+      renderList();
+    });
+  });
+}
+function renderList(){
+  buildSeg($('savedSeg'),savedType,function(t){savedType=t;renderList()});
+  var host=$('list'),def=FORMS[savedType],q=($('search').value||'').trim().toLowerCase(),recs=state[savedType];
+  host.replaceChildren();
+  if(!recs.length){
+    host.append(el('div',{class:'empty'},el('b',{text:'No '+def.title.toLowerCase()+' saved yet'}),'Use the Add tab, fill the form and tap Save. It will appear here.'));
+    return;
+  }
+  var list=recs.filter(function(r){
+    if(!q)return true;
+    return Object.keys(r.f).some(function(k){return String(r.f[k]).toLowerCase().indexOf(q)>=0});
+  });
+  if(!list.length){host.append(el('div',{class:'empty'},el('b',{text:'Nothing matches'}),'Try a bank name, a name or an IFSC code.'));return}
+  list.forEach(function(r){
+    var hasSecrets=Object.keys(r.s||{}).length>0,card=el('article',{class:'rec'}),
+        head=el('div',{class:'rec-h'},el('div',{},el('h3',{text:def.head(r.f)}),el('p',{text:def.line(r.f)||' '})));
+    var btns=el('div',{class:'btns'});
+    if(hasSecrets){
+      var all=el('button',{type:'button',class:'btn small',text:'Show all'});
+      all.onclick=function(){reveal(r,Object.keys(r.s))};btns.append(all);
+    }
+    var ed=el('button',{type:'button',class:'btn small',text:'Edit'});
+    ed.onclick=function(){startEdit(savedType,r)};btns.append(ed);
+    head.append(btns);
+    var dl=el('dl',{class:'rows'});
+    def.fields.forEach(function(f){
+      if(f.secret){
+        if(!r.s||!r.s[f.k])return;
+        var k=r.id+'|'+f.k,val=shown[k],dd=el('dd',{}),line=el('div',{class:'secret-line'});
+        if(val!==undefined){
+          line.append(el('span',{text:val}));
+          var cp=el('button',{type:'button',class:'btn small',text:'Copy'});
+          cp.onclick=function(){copyText(val).then(function(ok){toast(ok?'Copied':'Could not copy. Select the text instead.')})};
+          var hd=el('button',{type:'button',class:'btn small',text:'Hide'});
+          hd.onclick=function(){delete shown[k];clearTimeout(shownTimers[k]);renderList()};
+          line.append(cp,hd);
+        }else{
+          line.append(el('span',{class:'mask',text:'••••••'}));
+          var sh=el('button',{type:'button',class:'btn small',text:'Show'});
+          sh.onclick=function(){reveal(r,[f.k])};line.append(sh);
+        }
+        dd.append(line);dl.append(el('div',{class:'row'},el('dt',{text:lab(f)}),dd));
+      }else if(r.f[f.k]){
+        dl.append(el('div',{class:'row'},el('dt',{text:lab(f)}),el('dd',{class:(f.mono?'':'plain')+(f.area?' pre':''),text:f.date?fmtDay(r.f[f.k]):(f.money?fmtMoney(r.f[f.k]):r.f[f.k])})));
+      }
+    });
+    var del=el('button',{type:'button',class:'btn small',text:'Delete'});
+    del.onclick=function(){
+      dialog({title:'Delete this entry?',sub:def.head(r.f)+'. This cannot be undone, so make sure you have a backup.',ok:'Delete',danger:1}).then(function(v){
+        if(!v)return;
+        state[savedType]=state[savedType].filter(function(x){return x.id!==r.id});state.changes++;persist();renderList();toast('Entry deleted');
+      });
+    };
+    card.append(head,dl,el('div',{class:'rec-f'},el('span',{text:(r.updatedAt?'Edited '+fmtDate(r.updatedAt):'Saved '+fmtDate(r.savedAt))}),del));
+    host.append(card);
+  });
+}
+$('search').addEventListener('input',renderList);
+
+/* ---------- file output: share sheet, download, copy ---------- */
+var pending=null;
+function offerFile(p){
+  pending=p;
+  $('readyName').textContent=p.name;
+  $('readyInfo').textContent=' ('+Math.max(1,Math.round(p.blob.size/1024))+' KB)';
+  var canShare=false;
+  try{canShare=!!(navigator.canShare&&navigator.canShare({files:[new File([p.blob],p.name,{type:p.blob.type})]}))}catch(e){}
+  $('btnShare').hidden=!canShare;
+  $('btnCopy').hidden=!p.text;
+  $('shareHint').textContent=canShare?'Tap "Save to Google Drive", then choose Drive in the share menu. Sharing is the only step that needs internet.':'Tap "Download file", then upload it to Google Drive when you are online.';
+  $('ready').hidden=false;
+  $('ready').scrollIntoView({block:'nearest'});
+}
+$('btnShare').onclick=function(){
+  var p=pending;if(!p)return;
+  var file=new File([p.blob],p.name,{type:p.blob.type});
+  navigator.share({files:[file],title:p.name}).then(function(){
+    if(p.onSaved)p.onSaved();toast('Shared. Check that it arrived in Drive.');
+  },function(e){if(e&&e.name!=='AbortError')toast('Sharing failed. Try Download file.')});
+};
+$('btnDownload').onclick=function(){
+  var p=pending;if(!p)return;
+  try{
+    var a=document.createElement('a');a.href=URL.createObjectURL(p.blob);a.download=p.name;document.body.append(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},5000);
+    if(p.onSaved)p.onSaved();toast('Downloaded. Find it in your Downloads folder.');
+  }catch(e){toast('Download failed. Try Copy as text.')}
+};
+$('btnCopy').onclick=function(){
+  var p=pending;if(!p||!p.text)return;
+  copyText(p.text).then(function(ok){
+    if(ok){if(p.onSaved)p.onSaved();toast('Copied. Paste it into a Drive document or Keep note.')}
+    else toast('Could not copy. Use Download file instead.');
+  });
+};
+
+/* ---------- backup ---------- */
+function makeBackup(passphrase){
+  var salt=rand(16),iv=rand(12);
+  return aesKey(passphrase,salt,BACKUP_ITER).then(function(k){
+    var snap=JSON.parse(JSON.stringify(state));snap.lastBackup=null;snap.changes=0;
+    return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k,enc.encode(JSON.stringify(snap)));
+  }).then(function(ct){
+    return JSON.stringify({app:'banking-vault',v:1,kdf:'PBKDF2-SHA256',iter:BACKUP_ITER,salt:b64(salt),iv:b64(iv),data:b64(new Uint8Array(ct))});
+  });
+}
+function openBackup(text,passphrase){
+  var o;
+  try{o=JSON.parse(text)}catch(e){return Promise.reject(new Error('This is not a Banking Vault backup.'))}
+  if(!o||o.app!=='banking-vault'||o.v!==1||!o.salt||!o.iv||!o.data)return Promise.reject(new Error('This is not a Banking Vault backup.'));
+  return aesKey(passphrase,unb64(o.salt),Math.min(Number(o.iter)||BACKUP_ITER,1000000)).then(function(k){
+    return crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.iv)},k,unb64(o.data));
+  }).then(function(pt){
+    var s=JSON.parse(dec.decode(pt));
+    if(!validState(s))throw new Error('The backup is damaged.');
+    return s;
+  },function(){throw new Error('Wrong passphrase, or the backup is damaged.')});
+}
+function askNewPassphrase(){
+  var pass=null;
+  return dialog({title:'Choose a backup passphrase',sub:'This locks the backup file. Use at least 10 characters, such as 3 or 4 random words. Write it down somewhere safe: without it the backup cannot be opened.',
+    inputs:[{label:'Backup passphrase',type:'password'},{label:'Repeat the passphrase',type:'password'}],ok:'Create backup',
+    validate:function(v){
+      if(v[0].length<10)return 'Use at least 10 characters.';
+      if(v[0]!==v[1])return 'The two passphrases do not match.';
+      pass=v[0];return null;
+    }}).then(function(v){return v?pass:null});
+}
+function markBackedUp(){state.lastBackup=Date.now();state.changes=0;persist();renderBackup()}
+$('btnBackup').onclick=function(){
+  if(!CRYPTO_OK){toast('This browser cannot encrypt. Open the app in Chrome.');return}
+  if(!totalEntries()){toast('There is nothing to back up yet.');return}
+  askNewPassphrase().then(function(p){
+    if(!p)return;
+    return makeBackup(p).then(function(json){
+      offerFile({name:'banking-vault-backup-'+dayStamp()+'.json',blob:new Blob([json],{type:'application/json'}),text:json,onSaved:markBackedUp});
+    });
+  }).catch(function(){toast('Could not create the backup.')});
+};
+function restoreFlow(text){
+  if(!text||!text.trim()){toast('Choose a backup file or paste the backup text first.');return}
+  var snapshot=null;
+  dialog({title:'Open the backup',sub:'Enter the backup passphrase you chose when you made it.',inputs:[{label:'Backup passphrase',type:'password'}],ok:'Open',
+    validate:function(v){return openBackup(text.trim(),v[0]).then(function(s){snapshot=s;return null},function(e){return e.message})}
+  }).then(function(v){
+    if(!v)return;
+    var n=TYPES.reduce(function(a,t){return a+snapshot[t].length},0),cur=totalEntries();
+    return dialog({title:'Replace this vault?',sub:'The backup has '+n+' entr'+(n===1?'y':'ies')+'.'+(cur?' This replaces the '+cur+' currently stored here.':''),ok:'Replace',danger:cur>0}).then(function(go){
+      if(!go)return;
+      snapshot.lastBackup=Date.now();snapshot.changes=0;state=snapshot;clearShown();editing=null;persist();
+      $('restoreText').value='';$('restoreFile').value='';
+      setEditUI(false);showForm();renderPin();renderBackup();toast('Restored '+n+' entr'+(n===1?'y':'ies')+'. Use your original PIN.');
+    });
+  });
+}
+$('btnRestore').onclick=function(){
+  var f=$('restoreFile').files&&$('restoreFile').files[0];
+  if(f){f.text().then(restoreFlow,function(){toast('Could not read that file.')});return}
+  restoreFlow($('restoreText').value);
+};
+
+/* ---------- Excel export (own minimal .xlsx writer, works offline) ---------- */
+var crcTable=(function(){var t=[],c,n,k;for(n=0;n<256;n++){c=n;for(k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u8){var c=0xFFFFFFFF,i;for(i=0;i<u8.length;i++)c=crcTable[(c^u8[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zipStore(files,mime){
+  var parts=[],central=[],offset=0,dt=new Date(),
+      time=(dt.getHours()<<11)|(dt.getMinutes()<<5)|(dt.getSeconds()>>1),
+      date=((dt.getFullYear()-1980)<<9)|((dt.getMonth()+1)<<5)|dt.getDate(),csize=0;
+  files.forEach(function(f){
+    var nm=enc.encode(f.name),crc=crc32(f.data),h=new DataView(new ArrayBuffer(30)),c=new DataView(new ArrayBuffer(46));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,time,true);h.setUint16(12,date,true);
+    h.setUint32(14,crc,true);h.setUint32(18,f.data.length,true);h.setUint32(22,f.data.length,true);h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
+    parts.push(new Uint8Array(h.buffer),nm,f.data);
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);c.setUint16(12,time,true);c.setUint16(14,date,true);
+    c.setUint32(16,crc,true);c.setUint32(20,f.data.length,true);c.setUint32(24,f.data.length,true);c.setUint16(28,nm.length,true);
+    c.setUint32(42,offset,true);
+    central.push(new Uint8Array(c.buffer),nm);csize+=46+nm.length;
+    offset+=30+nm.length+f.data.length;
+  });
+  var e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,csize,true);e.setUint32(16,offset,true);
+  return new Blob(parts.concat(central,[new Uint8Array(e.buffer)]),{type:mime});
+}
+function xe(s){return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function colName(n){var s='';n++;while(n>0){var m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s}
+function sheetXml(rows){
+  var cols=rows[0].map(function(h,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.max(16,String(h).length+4)+'" customWidth="1"/>'}).join('');
+  var body=rows.map(function(r,ri){
+    return '<row r="'+(ri+1)+'">'+r.map(function(v,ci){
+      if(v===''||v==null)return '';
+      return '<c r="'+colName(ci)+(ri+1)+'" t="inlineStr"'+(ri===0?' s="1"':'')+'><is><t xml:space="preserve">'+xe(v)+'</t></is></c>';
+    }).join('')+'</row>';
+  }).join('');
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+cols+'</cols><sheetData>'+body+'</sheetData></worksheet>';
+}
+function buildXlsx(sheets){
+  var files=[],n=sheets.length,i,ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>',
+      wb='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>',
+      rel='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
+  for(i=0;i<n;i++){
+    ct+='<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+    wb+='<sheet name="'+xe(sheets[i].name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>';
+    rel+='<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>';
+    files.push({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:enc.encode(sheetXml(sheets[i].rows))});
+  }
+  ct+='</Types>';wb+='</sheets></workbook>';
+  rel+='<Relationship Id="rId'+(n+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  var styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>';
+  var root='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  files.unshift({name:'[Content_Types].xml',data:enc.encode(ct)},{name:'_rels/.rels',data:enc.encode(root)},{name:'xl/workbook.xml',data:enc.encode(wb)},{name:'xl/_rels/workbook.xml.rels',data:enc.encode(rel)},{name:'xl/styles.xml',data:enc.encode(styles)});
+  return zipStore(files,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+}
+/* ---------- end xlsx ---------- */
+$('btnExcel').onclick=function(){
+  if(!totalEntries()){toast('There is nothing to export yet.');return}
+  var plain=$('xlPlain').checked,keyP=Promise.resolve(null);
+  if(plain){
+    keyP=dialog({title:'Export readable secrets?',sub:'The Excel file will contain your passwords and card details in plain text. Keep it private and delete it when you are done.',ok:'Continue',danger:1}).then(function(v){
+      return v?pinPrompt('Enter PIN to export','Needed to decrypt the secrets for the file.'):null;
+    });
+  }
+  keyP.then(function(key){
+    if(plain&&!key)return;
+    var jobs=[],sheets=TYPES.map(function(t){
+      var def=FORMS[t],rows=[def.fields.map(function(f){return f.k}).concat(['Saved On','Last Edited'])];
+      state[t].forEach(function(r){
+        var row=def.fields.map(function(f){
+          if(f.secret){
+            if(!r.s||!r.s[f.k])return '';
+            if(!plain)return 'Encrypted, not exported';
+            var idx=null;jobs.push(decField(key,r.s[f.k]).catch(function(){return '(could not decrypt)'}).then(function(x){if(idx)idx.row[idx.col]=x}));
+            idx={row:null,col:null};idx.pending=jobs.length-1;
+            return {ref:idx};
+          }
+          return f.date?fmtDay(r.f[f.k]||''):(r.f[f.k]||'');
+        });
+        row.push(fmtDate(r.savedAt),r.updatedAt?fmtDate(r.updatedAt):'');
+        row.forEach(function(c,ci){if(c&&typeof c==='object'){c.ref.row=row;c.ref.col=ci;row[ci]=''}});
+        rows.push(row);
+      });
+      return {name:def.sheet,rows:rows};
+    });
+    return Promise.all(jobs).then(function(){
+      var blob=buildXlsx(sheets);
+      offerFile({name:'banking-vault-'+dayStamp()+'.xlsx',blob:blob,text:null,onSaved:null});
+      toast('Excel file ready below. Tap Download file.');
+    });
+  }).catch(function(){toast('Could not create the Excel file.')});
+};
+
+/* ---------- settings ---------- */
+$('btnPin').onclick=function(){state.pin?changePinFlow():setPinFlow()};
+$('btnErase').onclick=function(){
+  dialog({title:'Erase all data?',sub:'This deletes every entry and the PIN from this phone. Type ERASE to confirm.',inputs:[{label:'Type ERASE',type:'text'}],ok:'Erase everything',danger:1,
+    validate:function(v){return v[0].trim()==='ERASE'?null:'Type ERASE in capital letters to continue.'}}).then(function(v){
+    if(!v)return;
+    state=freshState();clearShown();editing=null;persist();setEditUI(false);showForm();renderPin();renderList();renderBackup();toast('All data erased');
+  });
+};
+var installEvt=null;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();installEvt=e;$('installPanel').hidden=false});
+$('btnInstall').onclick=function(){if(!installEvt)return;installEvt.prompt();installEvt=null;$('installPanel').hidden=true};
+window.addEventListener('appinstalled',function(){$('installPanel').hidden=true});
+
+/* ---------- status rendering ---------- */
+function renderPin(){
+  $('pinPill').textContent=state.pin?'PIN set':'PIN not set';
+  $('btnPin').textContent=state.pin?'Change PIN':'Set 6-digit PIN';
+}
+function daysSince(ts){return Math.floor((Date.now()-ts)/86400000)}
+function renderBanners(){
+  var host=$('banners');host.replaceChildren();
+  if(!CRYPTO_OK)host.append(el('div',{class:'banner'},el('b',{text:'Encryption unavailable. '}),'This browser cannot run the encryption this app needs. Open the app in Chrome over https.'));
+  if(!storageOK)host.append(el('div',{class:'banner'},el('b',{text:'Storage is blocked. '}),'Entries are kept only until you close this page. Save a backup before leaving.'));
+  if(totalEntries()>0){
+    if(!state.lastBackup)host.append(el('div',{class:'banner'},el('b',{text:'No backup yet. '}),'If this phone is lost, your entries are gone. Open the Backup tab.'));
+    else if(state.changes>0)host.append(el('div',{class:'banner'},el('b',{text:state.changes+' change'+(state.changes===1?'':'s')+' not backed up. '}),'Create a new backup in the Backup tab.'));
+    else if(daysSince(state.lastBackup)>=30)host.append(el('div',{class:'banner'},el('b',{text:'Last backup was '+daysSince(state.lastBackup)+' days ago. '}),'Consider making a fresh one.'));
+  }
+  var due=[];
+  state.insurance.forEach(function(r){
+    var n=daysUntil(r.f['Premium Due Date']);
+    if(n!==null&&n<=15)due.push({n:n,name:(r.f['Insurer']||'Policy')+(r.f['Policy Number']?' '+r.f['Policy Number']:''),date:r.f['Premium Due Date']});
+  });
+  if(due.length){
+    due.sort(function(a,b){return a.n-b.n});
+    var bn=el('div',{class:'banner'},el('b',{text:'Premium due. '}));
+    due.slice(0,3).forEach(function(d){
+      bn.append(el('div',{text:d.name+': '+(d.n<0?'overdue by '+(-d.n)+' day'+(d.n===-1?'':'s'):d.n===0?'due today':'due in '+d.n+' day'+(d.n===1?'':'s'))+' ('+fmtDay(d.date)+')'}));
+    });
+    if(due.length>3)bn.append(el('div',{text:'and '+(due.length-3)+' more in the Insurance tab.'}));
+    host.append(bn);
+  }
+}
+function renderBackup(){
+  var host=$('backupStatus');host.replaceChildren();
+  function stat(a,b,cls){var s=el('span',{text:b});if(cls)s.className=cls;host.append(el('div',{class:'stat'},el('span',{text:a}),s))}
+  stat('Entries stored',String(totalEntries()));
+  if(state.lastBackup)stat('Last backup',fmtDate(state.lastBackup),state.changes>0?'warnt':'ok');else stat('Last backup','Never','warnt');
+  stat('Changes since backup',String(state.changes),state.changes>0?'warnt':'ok');
+  renderBanners();
+}
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden){
+    if(Object.keys(shown).length){clearShown();if(tab==='saved')renderList()}
+    pending=null;$('ready').hidden=true;
+  }
+});
+
+/* ---------- offline support ---------- */
+if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){
+  window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
+}
+
+/* ---------- start ---------- */
+buildForms();renderPin();renderBanners();renderBackup();
+})();
+</script>
+</body>
+</html>
